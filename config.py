@@ -52,9 +52,9 @@ OPENSEARCH_ENDPOINT = os.getenv(
 OPENSEARCH_INDEX_PRODUCTS = os.getenv("OPENSEARCH_INDEX_PRODUCTS", "products")
 OPENSEARCH_INDEX_REVIEWS = os.getenv("OPENSEARCH_INDEX_REVIEWS", "reviews")
 OPENSEARCH_INDEX_EMBEDDINGS = os.getenv("OPENSEARCH_INDEX_EMBEDDINGS", "product-embeddings")
-OPENSEARCH_USE_IAM_AUTH = False          
-OPENSEARCH_USERNAME = "admin"           
-OPENSEARCH_PASSWORD = "Admin1234!"   
+OPENSEARCH_USE_IAM_AUTH = True          
+OPENSEARCH_USERNAME = None           
+OPENSEARCH_PASSWORD = None   
 
 # ============================================================
 # ############ AWS Glue 설정 ############
