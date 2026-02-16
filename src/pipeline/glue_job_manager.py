@@ -284,7 +284,7 @@ class GlueJobManager:
                         "method": {
                             "name": "hnsw",
                             "space_type": "cosinesimil",
-                            "engine": "nmslib",
+                            "engine": "faiss",
                             "parameters": {
                                 "ef_construction": 256,
                                 "m": 48,
@@ -299,8 +299,17 @@ class GlueJobManager:
         reviews_mapping = {
             "settings": {
                 "index": {
-                    "number_of_shards": 10,      # 리뷰는 대용량
+                    "number_of_shards": 10,
                     "number_of_replicas": 1,
+                },
+                "analysis": {
+                    "analyzer": {
+                        "korean_analyzer": {
+                            "type": "custom",
+                            "tokenizer": "nori_tokenizer",
+                            "filter": ["lowercase", "nori_part_of_speech"],
+                        }
+                    }
                 },
             },
             "mappings": {
