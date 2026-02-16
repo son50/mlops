@@ -123,10 +123,6 @@ class GlueJobManager:
                 "--OPENSEARCH_USERNAME": OPENSEARCH_USERNAME,
                 "--OPENSEARCH_PASSWORD": OPENSEARCH_PASSWORD,
             },
-            "Tags": {
-                "Project": "oliveyoung-recommendation",
-                "Environment": os.getenv("ENVIRONMENT", "dev"),
-            },
         }
 
         try:
