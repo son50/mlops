@@ -87,13 +87,12 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=503, detail="추천 엔진이 초기화되지 않았습니다.")
 
     try:
-        from src.inference.recommend import parse_user_instruction
-
-        parsed = parse_user_instruction(request.instruction)
+        parsed = recommendation_engine.bedrock.parse_instruction(request.instruction)
         recommendations = recommendation_engine.recommend(
             instruction=request.instruction,
             user_id=request.user_id,
             top_k=request.top_k,
+            parsed=parsed,  # ← parsed 결과 전달
         )
         response_message = _generate_response_message(parsed, recommendations)
 
