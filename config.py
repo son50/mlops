@@ -113,7 +113,6 @@ AB_TEST_CONFIG = {
     "challenger_variant_name": "Challenger",
 }
 
-OPENSEARCH_PASSWORD = os.getenv("OPENSEARCH_PASSWORD", "Admin1234!")
 
 # ============================================================
 # 추천 설정
