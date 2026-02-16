@@ -68,7 +68,6 @@ job.init(args["JOB_NAME"], args)
 spark.conf.set("spark.sql.shuffle.partitions", "200")
 spark.conf.set("spark.sql.adaptive.enabled", "true")
 spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
-spark.conf.set("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
 
 
 # ============================================================
