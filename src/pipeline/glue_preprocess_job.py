@@ -203,8 +203,19 @@ def build_interaction_dataset(
     """
     logger.info("인터랙션 데이터셋 구축 시작")
 
-    users_aliased = users.withColumnRenamed("skin_type", "user_skin_type")
-    products_aliased = products.withColumnRenamed("skin_type", "product_skin_type")
+
+    users_aliased = users.select(
+        col("user_id"),
+        col("skin_type").alias("user_skin_type"),
+        col("personal_color"),
+    )
+    products_aliased = products.select(
+        col("product_id"),
+        col("skin_type").alias("product_skin_type"),
+        col("category"),
+        col("target_tone"),
+        col("average_rating"),
+    )
 
     # 구매 이력 → 긍정 인터랙션
     positive_from_purchase = (
