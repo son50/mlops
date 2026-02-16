@@ -227,13 +227,19 @@ def build_interaction_dataset(
         positive_from_review, allowMissingColumns=True
     ).dropDuplicates(["user_id", "product_id"])
 
+    positives = positives.select(
+        "user_id", "product_id",
+        "user_skin_type", "personal_color",
+        "product_skin_type", "category", "target_tone", "average_rating",
+        "label",
+    )    
+
     # 네거티브 샘플링: 각 사용자에 대해 구매하지 않은 상품 샘플링
     # 대용량 환경에서는 전체 cross join 대신 샘플링 기반
     all_users = users.select(
         col("user_id"),
         col("skin_type").alias("user_skin_type"),
         col("personal_color"),
-        col("skin_concern"),
     )
     all_products = products.select(
         col("product_id"),
@@ -241,7 +247,6 @@ def build_interaction_dataset(
         col("target_tone"),
         col("average_rating"),
         col("skin_type").alias("product_skin_type"),
-        col("ingredients_feature"),
     )
 
     # 구매한 쌍 제거를 위한 anti-join
