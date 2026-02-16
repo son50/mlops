@@ -109,7 +109,7 @@ def create_pipeline(
     # ############ [수정 가능] 입력 데이터 S3 경로 ############
     input_data_s3_uri = ParameterString(
         name="InputDataS3Uri",
-        default_value=f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_RAW}",  # ############ 본인 S3 경로로 변경 ############
+        default_value=f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_PROCESSED}train/",  # ############ 본인 S3 경로로 변경 ############
     )
     min_auc_threshold = ParameterFloat(
         name="MinAUCThreshold", default_value=MIN_AUC_SCORE
@@ -132,26 +132,6 @@ def create_pipeline(
         sagemaker_session=sagemaker_session,
     )
 
-    step_s3_sync = ProcessingStep(
-        name="S3DataSync",
-        processor=s3_sync_processor,
-        code="src/data/s3_sync.py",
-        job_arguments=[
-            "--source-bucket", S3_BUCKET_OPERATIONAL,
-            "--source-prefix", S3_PREFIX_OPERATIONAL,
-            "--target-bucket", S3_BUCKET_TRAINING,
-            "--target-prefix", S3_PREFIX_RAW,
-            "--output-dir", "/opt/ml/processing/output",
-        ],
-        outputs=[
-            ProcessingOutput(
-                output_name="sync_manifest",
-                source="/opt/ml/processing/output",
-                destination=f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_TRAINING}sync_manifests/",
-            )
-        ],
-    )
-
     # ============================================================
     # 3. 전처리 Step (Processing)
     # ============================================================
@@ -163,30 +143,7 @@ def create_pipeline(
         sagemaker_session=sagemaker_session,
     )
 
-    step_preprocess = ProcessingStep(
-        name="Preprocessing",
-        processor=preprocessing_processor,
-        code="src/data/preprocessing.py",
-        job_arguments=[
-            "--input-dir", "/opt/ml/processing/input",
-            "--output-dir", "/opt/ml/processing/output",
-        ],
-        inputs=[
-            ProcessingInput(
-                source=input_data_s3_uri,
-                destination="/opt/ml/processing/input",
-                input_name="raw_data",
-            )
-        ],
-        outputs=[
-            ProcessingOutput(
-                output_name="processed_data",
-                source="/opt/ml/processing/output",
-                destination=f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_PROCESSED}",
-            )
-        ],
-        depends_on=[step_s3_sync],
-    )
+
 
     # ============================================================
     # 4. 학습 Step (Training)
@@ -211,9 +168,7 @@ def create_pipeline(
         estimator=sklearn_estimator,
         inputs={
             "train": sagemaker.inputs.TrainingInput(
-                s3_data=step_preprocess.properties.ProcessingOutputConfig.Outputs[
-                    "processed_data"
-                ].S3Output.S3Uri,
+                s3_data=input_data_s3_uri,
                 content_type="text/csv",
             )
         },
@@ -253,9 +208,7 @@ def create_pipeline(
         ],
         inputs=[
             ProcessingInput(
-                source=step_preprocess.properties.ProcessingOutputConfig.Outputs[
-                    "processed_data"
-                ].S3Output.S3Uri,
+                source=f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_PROCESSED}test/",
                 destination="/opt/ml/processing/test",
                 input_name="test_data",
             ),
@@ -331,7 +284,6 @@ def create_pipeline(
     pipeline = Pipeline(
         name=pipeline_name,
         parameters=[
-            processing_instance_type,
             training_instance_type,
             model_approval_status,
             input_data_s3_uri,
@@ -340,8 +292,6 @@ def create_pipeline(
             max_depth,
         ],
         steps=[
-            step_s3_sync,
-            step_preprocess,
             step_train,
             step_evaluate,
             step_condition,

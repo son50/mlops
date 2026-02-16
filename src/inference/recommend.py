@@ -626,6 +626,7 @@ class RecommendationEngine:
         instruction: str,
         user_id: Optional[str] = None,
         top_k: int = RECOMMENDATION_TOP_K,
+        parsed: Optional[Dict] = None,
     ) -> List[Dict[str, Any]]:
         """
         사용자 인스트럭션 기반 상품 추천
@@ -638,7 +639,8 @@ class RecommendationEngine:
         5. Bedrock Claude → 최종 리랭킹 + 추천 근거 생성
         """
         # 1. 인스트럭션 파싱 (Bedrock LLM)
-        parsed = self.bedrock.parse_instruction(instruction)
+        if parsed is None:
+            parsed = self.bedrock.parse_instruction(instruction)
 
         # 2. 사용자 정보 보강
         user_info = self._get_user_info(user_id, parsed)

@@ -104,12 +104,16 @@ SYNC_SCHEDULE_CRON = "cron(0 3 ? * MON *)"  # 매주 월요일 새벽 3시
 # A/B 테스트 설정
 # ============================================================
 AB_TEST_CONFIG = {
-    "champion_weight": 80,
-    "challenger_weight": 20,
+    "traffic_split": {
+        "champion": 80,
+        "challenger": 20,
+    },
     "endpoint_name": "oy-recommendation-ab-endpoint",
     "champion_variant_name": "Champion",
     "challenger_variant_name": "Challenger",
 }
+
+OPENSEARCH_PASSWORD = os.getenv("OPENSEARCH_PASSWORD", "Admin1234!")
 
 # ============================================================
 # 추천 설정

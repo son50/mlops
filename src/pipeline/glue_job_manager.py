@@ -47,6 +47,9 @@ from config import (
     GLUE_SPARK_UI_S3,
     GLUE_TEMP_DIR,
     GLUE_SCRIPT_LOCATION,
+    OPENSEARCH_USE_IAM_AUTH,
+    OPENSEARCH_USERNAME,
+    OPENSEARCH_PASSWORD,
 )
 
 
@@ -115,6 +118,10 @@ class GlueJobManager:
                 "--OPENSEARCH_INDEX_PRODUCTS": OPENSEARCH_INDEX_PRODUCTS,
                 "--OPENSEARCH_INDEX_REVIEWS": OPENSEARCH_INDEX_REVIEWS,
                 "--OPENSEARCH_REGION": self.region,
+                # glue_job_manager.py — DefaultArguments에 추가
+                "--OPENSEARCH_USE_IAM_AUTH": str(OPENSEARCH_USE_IAM_AUTH),
+                "--OPENSEARCH_USERNAME": OPENSEARCH_USERNAME,
+                "--OPENSEARCH_PASSWORD": OPENSEARCH_PASSWORD,
             },
             "Tags": {
                 "Project": "oliveyoung-recommendation",
@@ -208,25 +215,37 @@ class GlueJobManager:
         OpenSearch 인덱스 스키마를 사전 정의합니다.
         """
         from opensearchpy import OpenSearch, RequestsHttpConnection
-        from requests_aws4auth import AWS4Auth
-
-        credentials = boto3.Session().get_credentials()
-        aws_auth = AWS4Auth(
-            credentials.access_key,
-            credentials.secret_key,
-            self.region,
-            "es",
-            session_token=credentials.token,
-        )
 
         host = OPENSEARCH_ENDPOINT.replace("https://", "").replace("http://", "")
+        
+        if OPENSEARCH_USE_IAM_AUTH:
+            from requests_aws4auth import AWS4Auth
+            credentials = boto3.Session().get_credentials()
+            aws_auth = AWS4Auth(
+                credentials.access_key,
+                credentials.secret_key,
+                self.region,
+                "es",
+                session_token=credentials.token,
+            )
+            http_auth = aws_auth
+        else:
+            http_auth = (OPENSEARCH_USERNAME, OPENSEARCH_PASSWORD)
+            
         client = OpenSearch(
             hosts=[{"host": host, "port": 443}],
-            http_auth=aws_auth,
+            http_auth=http_auth,
             use_ssl=True,
             verify_certs=True,
             connection_class=RequestsHttpConnection,
         )
+
+
+
+
+
+
+
 
         # 상품 인덱스 (하이브리드 검색 지원)
         products_mapping = {

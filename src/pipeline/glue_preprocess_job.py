@@ -33,6 +33,8 @@ from pyspark.sql.functions import (
 from pyspark.sql.types import (
     FloatType, StringType, IntegerType, StructType, StructField,
 )
+from pyspark.ml.feature import StringIndexer
+from pyspark.ml import Pipeline as SparkPipeline
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -48,6 +50,9 @@ args = getResolvedOptions(sys.argv, [
     "OPENSEARCH_INDEX_PRODUCTS",
     "OPENSEARCH_INDEX_REVIEWS",
     "OPENSEARCH_REGION",
+    "OPENSEARCH_USE_IAM_AUTH",      
+    "OPENSEARCH_USERNAME",           
+    "OPENSEARCH_PASSWORD", 
 ])
 
 # ============================================================
@@ -199,19 +204,22 @@ def build_interaction_dataset(
     """
     logger.info("인터랙션 데이터셋 구축 시작")
 
+    users_aliased = users.withColumnRenamed("skin_type", "user_skin_type")
+    products_aliased = products.withColumnRenamed("skin_type", "product_skin_type")
+
     # 구매 이력 → 긍정 인터랙션
     positive_from_purchase = (
         purchases
-        .join(broadcast(users), "user_id", "left")
-        .join(broadcast(products), "product_id", "left")
+        .join(broadcast(users_aliased), "user_id", "left")
+        .join(broadcast(products_aliased), "product_id", "left")
         .withColumn("label", lit(1))
     )
 
     # 높은 평점 리뷰 → 긍정 인터랙션
     positive_from_review = (
         reviews.filter(col("rating") >= 4)
-        .join(broadcast(users), "user_id", "left")
-        .join(broadcast(products), "product_id", "left")
+        .join(broadcast(users_aliased), "user_id", "left")
+        .join(broadcast(products_aliased), "product_id", "left")
         .withColumn("label", lit(1))
     )
 
@@ -222,8 +230,20 @@ def build_interaction_dataset(
 
     # 네거티브 샘플링: 각 사용자에 대해 구매하지 않은 상품 샘플링
     # 대용량 환경에서는 전체 cross join 대신 샘플링 기반
-    all_users = users.select("user_id", "skin_type", "personal_color", "skin_concern")
-    all_products = products.select("product_id", "category", "target_tone", "average_rating", "skin_type", "ingredients_feature")
+    all_users = users.select(
+        col("user_id"),
+        col("skin_type").alias("user_skin_type"),
+        col("personal_color"),
+        col("skin_concern"),
+    )
+    all_products = products.select(
+        col("product_id"),
+        col("category"),
+        col("target_tone"),
+        col("average_rating"),
+        col("skin_type").alias("product_skin_type"),
+        col("ingredients_feature"),
+    )
 
     # 구매한 쌍 제거를 위한 anti-join
     user_product_pairs = positives.select("user_id", "product_id").distinct()
@@ -284,10 +304,11 @@ def engineer_features(
     )
 
     # 피부타입 매칭
+
     df = df.withColumn(
         "skin_type_match",
         when(
-            (col("skin_type") == "All") | (col("skin_type") == col("skin_type")),
+            (col("product_skin_type") == "All") | (col("user_skin_type") == col("product_skin_type")),
             1.0,
         ).otherwise(0.0),
     )
@@ -319,23 +340,28 @@ def index_to_opensearch(
 
     def bulk_index_partition(partition, index_name, id_field):
         """파티션 단위 벌크 인덱싱"""
-        import boto3
         from opensearchpy import OpenSearch, RequestsHttpConnection, helpers
-        from requests_aws4auth import AWS4Auth
-
-        credentials = boto3.Session().get_credentials()
-        aws_auth = AWS4Auth(
-            credentials.access_key,
-            credentials.secret_key,
-            region,
-            "es",
-            session_token=credentials.token,
-        )
 
         host = opensearch_endpoint.replace("https://", "").replace("http://", "")
+        use_iam = args["OPENSEARCH_USE_IAM_AUTH"].lower() == "true"
+        
+        if use_iam:
+            import boto3
+            from requests_aws4auth import AWS4Auth
+            credentials = boto3.Session().get_credentials()
+            http_auth = AWS4Auth(
+                credentials.access_key,
+                credentials.secret_key,
+                region,
+                "es",
+                session_token=credentials.token,
+            )
+        else:
+            http_auth = (args["OPENSEARCH_USERNAME"], args["OPENSEARCH_PASSWORD"])
+
         client = OpenSearch(
             hosts=[{"host": host, "port": 443}],
-            http_auth=aws_auth,
+            http_auth=http_auth,
             use_ssl=True,
             verify_certs=True,
             connection_class=RequestsHttpConnection,
@@ -384,31 +410,62 @@ def index_to_opensearch(
 # Step 6: 학습 데이터를 S3에 Parquet으로 저장
 # ============================================================
 def save_training_data(df: DataFrame, output_path: str):
-    """
-    학습 데이터를 S3에 Parquet으로 저장
-
-    기존: CSV 저장 → 느림, 타입 정보 손실
-    변경: Parquet → 컬럼 압축, 스키마 보존, SageMaker 호환
-    """
+    """학습 데이터를 인코딩 후 S3에 CSV로 저장 (SageMaker 호환)"""
+    
+    # 문자열 컬럼을 숫자로 인코딩 (LabelEncoder 역할)
+    string_columns = ["user_skin_type", "personal_color", "skin_concern",
+                       "category", "target_tone"]
+    
+    indexers = []
+    indexed_columns = []
+    for col_name in string_columns:
+        if col_name in df.columns:
+            output_col = f"{col_name}_encoded"
+            indexer = StringIndexer(
+                inputCol=col_name,
+                outputCol=output_col,
+                handleInvalid="keep",
+            )
+            indexers.append(indexer)
+            indexed_columns.append(output_col)
+    
+    if indexers:
+        pipeline = SparkPipeline(stages=indexers)
+        df = pipeline.fit(df).transform(df)
+    
+    # SageMaker train.py가 기대하는 컬럼명으로 맞추기
+    df = (df
+        .withColumnRenamed("user_skin_type_encoded", "skin_type_encoded")
+        .withColumnRenamed("skin_concern_encoded", "skin_concern_encoded")
+    )
+    
+    # 최종 피처 컬럼 (preprocessing.py와 동일한 컬럼명)
     feature_columns = [
-        "skin_type", "personal_color", "skin_concern",
-        "category", "target_tone", "average_rating",
-        "product_avg_review_score", "product_review_count",
-        "tone_match_score", "skin_type_match", "label",
+        "skin_type_encoded",
+        "personal_color_encoded",
+        "skin_concern_encoded",
+        "category_encoded",
+        "target_tone_encoded",
+        "average_rating",
+        "product_avg_review_score",
+        "product_review_count",
+        "tone_match_score",
+        "skin_type_match",
+        "label",
     ]
-
+    
     existing_cols = [c for c in feature_columns if c in df.columns]
     training_df = df.select(*existing_cols)
-
-    # 학습/테스트 분할 (80/20)
+    
+    # 학습/테스트 분할
     train_df, test_df = training_df.randomSplit([0.8, 0.2], seed=42)
-
-    train_df.coalesce(10).write.mode("overwrite").parquet(f"{output_path}/train/")
-    test_df.coalesce(5).write.mode("overwrite").parquet(f"{output_path}/test/")
-
+    
+    # ★ CSV로 저장 (SageMaker SKLearn은 CSV를 기대)
+    train_df.coalesce(1).write.mode("overwrite").option("header", "true").csv(f"{output_path}/train/")
+    test_df.coalesce(1).write.mode("overwrite").option("header", "true").csv(f"{output_path}/test/")
+    
     logger.info(
-        f"학습 데이터 저장 완료: train={train_df.count()}, test={test_df.count()} "
-        f"→ {output_path}"
+        f"학습 데이터 저장 완료 (CSV): train={train_df.count()}, test={test_df.count()}"
     )
 
 
