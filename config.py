@@ -5,7 +5,7 @@
 import os
 
 # ============================================================
-# ############ [수정 필요] AWS 기본 설정 ############
+# ############ AWS 기본 설정 ############
 # ============================================================
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 AWS_ACCOUNT_ID = os.getenv("AWS_ACCOUNT_ID", "843499162538")
@@ -15,7 +15,7 @@ SAGEMAKER_ROLE_ARN = os.getenv(
 )
 
 # ============================================================
-# ############ [수정 필요] S3 버킷 설정 ############
+# ############ S3 버킷 설정 ############
 # ============================================================
 S3_BUCKET_OPERATIONAL = os.getenv("S3_BUCKET_OPERATIONAL", "oy-back-up-dump")
 S3_PREFIX_OPERATIONAL = "db-dump/"
@@ -29,15 +29,15 @@ S3_BUCKET_MODEL = os.getenv("S3_BUCKET_MODEL", "oy-mlops")
 S3_PREFIX_MODEL = "recommendation-model/"
 
 # ============================================================
-# ############ [수정 필요] Amazon Bedrock 설정 ############
+# ############ Amazon Bedrock 설정 ############
 # ============================================================
 BEDROCK_MODEL_ID = os.getenv(
     "BEDROCK_MODEL_ID",
-    "anthropic.claude-sonnet-4-20250514-v1:0",  # ############ 사용할 Bedrock 모델 ID ############
+    "anthropic.claude-3-haiku-20240307-v1:0",  # 사용할 Bedrock 모델 ID
 )
 BEDROCK_EMBEDDING_MODEL_ID = os.getenv(
     "BEDROCK_EMBEDDING_MODEL_ID",
-    "amazon.titan-embed-text-v2:0",  # ############ 임베딩 모델 ID ############
+    "amazon.titan-embed-text-v2:0",  # 임베딩 모델 ID 
 )
 BEDROCK_MAX_TOKENS = int(os.getenv("BEDROCK_MAX_TOKENS", "2048"))
 BEDROCK_TEMPERATURE = float(os.getenv("BEDROCK_TEMPERATURE", "0.3"))
@@ -47,17 +47,17 @@ BEDROCK_TEMPERATURE = float(os.getenv("BEDROCK_TEMPERATURE", "0.3"))
 # ============================================================
 OPENSEARCH_ENDPOINT = os.getenv(
     "OPENSEARCH_ENDPOINT",
-    "https://oy-recommendation.ap-northeast-2.es.amazonaws.com",  # ############ OpenSearch 도메인 엔드포인트 ############
+    "https://search-oy-recommendation-5s663xyrimshknegskgsy5kzry.ap-northeast-2.es.amazonaws.com",  # ############ OpenSearch 도메인 엔드포인트 ############
 )
 OPENSEARCH_INDEX_PRODUCTS = os.getenv("OPENSEARCH_INDEX_PRODUCTS", "products")
 OPENSEARCH_INDEX_REVIEWS = os.getenv("OPENSEARCH_INDEX_REVIEWS", "reviews")
 OPENSEARCH_INDEX_EMBEDDINGS = os.getenv("OPENSEARCH_INDEX_EMBEDDINGS", "product-embeddings")
-OPENSEARCH_USERNAME = os.getenv("OPENSEARCH_USERNAME", "admin")  # ############ OpenSearch 인증 정보 ############
-OPENSEARCH_PASSWORD = os.getenv("OPENSEARCH_PASSWORD", "")  # ############ OpenSearch 비밀번호 ############
-OPENSEARCH_USE_IAM_AUTH = os.getenv("OPENSEARCH_USE_IAM_AUTH", "true").lower() == "true"
+OPENSEARCH_USE_IAM_AUTH = False          
+OPENSEARCH_USERNAME = "admin"           
+OPENSEARCH_PASSWORD = "Admin1234!"   
 
 # ============================================================
-# ############ [수정 필요] AWS Glue 설정 ############
+# ############ AWS Glue 설정 ############
 # ============================================================
 GLUE_JOB_NAME_PREPROCESS = os.getenv("GLUE_JOB_NAME_PREPROCESS", "oy-recommendation-preprocess")
 GLUE_JOB_NAME_INDEXING = os.getenv("GLUE_JOB_NAME_INDEXING", "oy-recommendation-indexing")
