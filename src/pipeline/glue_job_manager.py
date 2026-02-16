@@ -314,7 +314,7 @@ class GlueJobManager:
                     "product_id": {"type": "keyword"},
                     "user_id": {"type": "keyword"},
                     "rating": {"type": "float"},
-                    "review_text": {"type": "text", "analyzer": "korean_analyzer"},
+                    "review_content": {"type": "text", "analyzer": "korean_analyzer"},
                     "created_at": {"type": "date"},
                 }
             },
