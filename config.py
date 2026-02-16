@@ -52,9 +52,9 @@ OPENSEARCH_ENDPOINT = os.getenv(
 OPENSEARCH_INDEX_PRODUCTS = os.getenv("OPENSEARCH_INDEX_PRODUCTS", "products")
 OPENSEARCH_INDEX_REVIEWS = os.getenv("OPENSEARCH_INDEX_REVIEWS", "reviews")
 OPENSEARCH_INDEX_EMBEDDINGS = os.getenv("OPENSEARCH_INDEX_EMBEDDINGS", "product-embeddings")
-OPENSEARCH_USE_IAM_AUTH = True          
-OPENSEARCH_USERNAME = None           
-OPENSEARCH_PASSWORD = None   
+OPENSEARCH_USE_IAM_AUTH = False
+OPENSEARCH_USERNAME = "admin"        # 도메인 생성 시 설정한 마스터 사용자명
+OPENSEARCH_PASSWORD = "Admin1234!"   # 마스터 비밀번호 
 
 # ============================================================
 # ############ AWS Glue 설정 ############
