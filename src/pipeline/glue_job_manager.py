@@ -322,11 +322,11 @@ class GlueJobManager:
             ("users", users_mapping),
         ]:
             try:
-                if client.indices.exists(index_name):
-                    client.indices.delete(index_name)
+                if client.indices.exists(index=index_name):
+                    client.indices.delete(index=index_name)
                     logger.info(f"기존 인덱스 삭제: {index_name}")
 
-                response = client.indices.create(index_name, body=mapping)
+                response = client.indices.create(index=index_name, body=mapping)
                 results[index_name] = "created"
                 logger.info(f"인덱스 생성: {index_name}")
             except Exception as e:
