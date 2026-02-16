@@ -167,13 +167,13 @@ def compute_review_stats(reviews: DataFrame) -> DataFrame:
     positive_reviews = (
         reviews.filter(col("rating") >= 4)
         .groupBy("product_id")
-        .agg(first("review_text").alias("sample_positive_review"))
+        .agg(first("review_content").alias("sample_positive_review"))
     )
 
     negative_reviews = (
         reviews.filter(col("rating") <= 2)
         .groupBy("product_id")
-        .agg(first("review_text").alias("sample_negative_review"))
+        .agg(first("review_content").alias("sample_negative_review"))
     )
 
     review_stats = (
