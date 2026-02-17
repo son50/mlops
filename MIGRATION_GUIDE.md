@@ -89,8 +89,11 @@ python -m src.pipeline.glue_job_manager --action create
 # 3. Glue Job 실행 (데이터 전처리 + OpenSearch 인덱싱)
 python -m src.pipeline.glue_job_manager --action run --wait
 
-# 4. API 서버 실행
-uvicorn src.serving.api:app --host 0.0.0.0 --port 8000
+# 4.  SageMaker Pipeline 실행 (학습 → 평가 → 모델 등록)
+python scripts/run_pipeline.py --action run
+
+# 5. 파이프라인 상태 확인
+python scripts/run_pipeline.py --action status
 ```
 
 ## 대용량 트래픽 대응 포인트
