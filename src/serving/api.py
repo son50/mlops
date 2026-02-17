@@ -1,10 +1,9 @@
 """
-FastAPI 챗봇 API (Bedrock + OpenSearch 버전)
+FastAPI 챗봇 API (Bedrock + OpenSearch + ML 모델 랭킹)
 
-변경 사항 (기존 대비):
-- RecommendationEngine 초기화: model_dir/data_dir → 파라미터 없음 (Bedrock/OpenSearch 자동 연결)
-- 헬스 체크: OpenSearch/Bedrock 연결 상태 포함
-- 리뷰 통계: CSV → OpenSearch 집계
+변경 사항:
+- RecommendationEngine 초기화: model_dir + endpoint_name 전달
+- Step 5: Bedrock 리랭킹 → ML 모델 predict_proba 랭킹
 """
 
 import os
@@ -20,10 +19,18 @@ from pydantic import BaseModel
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).parent.parent.parent))
+from config import (
+    MODEL_DIR,
+    SAGEMAKER_ENDPOINT_NAME,
+)
+
 app = FastAPI(
-    title="올리브영 추천 챗봇 API (Bedrock + OpenSearch)",
-    description="Bedrock Claude LLM + OpenSearch 하이브리드 검색 기반 상품 추천",
-    version="2.0.0",
+    title="올리브영 추천 챗봇 API (Bedrock + OpenSearch + ML 모델)",
+    description="Bedrock 파싱/임베딩 + OpenSearch 검색 + ML 모델 랭킹 기반 상품 추천",
+    version="2.1.0",
 )
 
 app.add_middleware(
@@ -57,20 +64,22 @@ async def startup_event():
     global recommendation_engine
     try:
         from src.inference.recommend import RecommendationEngine
-        recommendation_engine = RecommendationEngine()
-        logger.info("추천 엔진 초기화 완료 (Bedrock + OpenSearch)")
+        recommendation_engine = RecommendationEngine(
+            model_dir=MODEL_DIR,
+            endpoint_name=SAGEMAKER_ENDPOINT_NAME,
+        )
+        logger.info("추천 엔진 초기화 완료 (Bedrock + OpenSearch + ML 모델)")
     except Exception as e:
         logger.warning(f"추천 엔진 초기화 실패: {e}")
 
 
 @app.get("/health")
 async def health():
-    """헬스 체크 (OpenSearch/Bedrock 연결 상태 포함)"""
     result = {
         "status": "healthy",
         "engine_loaded": recommendation_engine is not None,
         "timestamp": datetime.now().isoformat(),
-        "backend": "bedrock+opensearch",
+        "backend": "bedrock+opensearch+ml_model",
     }
     if recommendation_engine:
         try:
@@ -78,6 +87,14 @@ async def health():
             result["opensearch"] = "connected"
         except Exception as e:
             result["opensearch"] = f"error: {str(e)[:100]}"
+        # ML 모델 상태
+        ranker = recommendation_engine.ranker
+        if ranker.sm_runtime and ranker.endpoint_name:
+            result["ml_ranker"] = f"sagemaker_endpoint: {ranker.endpoint_name}"
+        elif ranker.model is not None:
+            result["ml_ranker"] = "local_joblib_model"
+        else:
+            result["ml_ranker"] = "fallback_scoring"
     return result
 
 
@@ -92,7 +109,7 @@ async def chat(request: ChatRequest):
             instruction=request.instruction,
             user_id=request.user_id,
             top_k=request.top_k,
-            parsed=parsed,  # ← parsed 결과 전달
+            parsed=parsed,
         )
         response_message = _generate_response_message(parsed, recommendations)
 
@@ -110,7 +127,6 @@ async def chat(request: ChatRequest):
 
 @app.get("/products/{product_id}/review-stats")
 async def get_review_stats(product_id: str):
-    """특정 상품 리뷰 통계 (OpenSearch 집계)"""
     if recommendation_engine is None:
         raise HTTPException(status_code=503, detail="엔진 미초기화")
 
@@ -140,19 +156,28 @@ async def get_review_stats(product_id: str):
 
 @app.get("/model/info")
 async def model_info():
-    """현재 엔진 정보"""
     if recommendation_engine is None:
         return {"loaded": False}
+
+    ranker = recommendation_engine.ranker
+    ranker_info = {}
+    if ranker.sm_runtime and ranker.endpoint_name:
+        ranker_info = {"type": "sagemaker_endpoint", "endpoint": ranker.endpoint_name}
+    elif ranker.model is not None:
+        ranker_info = {"type": "local_joblib", "model_class": type(ranker.model).__name__}
+    else:
+        ranker_info = {"type": "fallback_scoring"}
+
     return {
         "loaded": True,
-        "backend": "bedrock+opensearch",
+        "backend": "bedrock+opensearch+ml_model",
         "bedrock_model": recommendation_engine.bedrock.model_id,
         "opensearch_endpoint": recommendation_engine.opensearch.endpoint,
+        "ml_ranker": ranker_info,
     }
 
 
 def _generate_response_message(parsed: dict, recommendations: list) -> str:
-    """추천 결과를 자연어 응답 메시지로 변환"""
     conditions = []
     if parsed.get("skin_type"):
         conditions.append(f"{parsed['skin_type']} 피부")
@@ -174,15 +199,12 @@ def _generate_response_message(parsed: dict, recommendations: list) -> str:
         reasons = rec.get("recommendation_reasons", {})
         tone = reasons.get("tone_match", {})
         review = reasons.get("review_summary", {})
-        ai_reason = reasons.get("ai_reason", "")
 
         msg += f" {i}. {rec['product_name']}\n"
+        msg += f"    추천 점수: {rec.get('recommendation_score', 0):.4f}\n"
         msg += f"    평균 평점: {rec.get('average_rating', 'N/A')}\n"
         msg += f"    {tone.get('description', '')}"
         msg += f" (매칭 점수: {tone.get('score', 0)})\n"
-
-        if ai_reason:
-            msg += f"    AI 추천 이유: {ai_reason}\n"
 
         if review.get("review_count", 0) > 0:
             msg += f"    리뷰 {review['review_count']}건 중 {review.get('positive_ratio', 0)}% 긍정\n"

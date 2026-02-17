@@ -1,11 +1,11 @@
 """
-올리브영 추천 챗봇 - MLOps 설정 (Bedrock + OpenSearch + Glue/Spark)
+올리브영 추천 챗봇 - MLOps 설정 (Bedrock + OpenSearch + Glue/Spark + ML 모델)
 """
 
 import os
 
 # ============================================================
-# ############ AWS 기본 설정 ############
+# AWS 기본 설정
 # ============================================================
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 AWS_ACCOUNT_ID = os.getenv("AWS_ACCOUNT_ID", "843499162538")
@@ -15,7 +15,7 @@ SAGEMAKER_ROLE_ARN = os.getenv(
 )
 
 # ============================================================
-# ############ S3 버킷 설정 ############
+# S3 버킷 설정
 # ============================================================
 S3_BUCKET_OPERATIONAL = os.getenv("S3_BUCKET_OPERATIONAL", "oy-back-up-dump")
 S3_PREFIX_OPERATIONAL = "db-dump/"
@@ -29,35 +29,35 @@ S3_BUCKET_MODEL = os.getenv("S3_BUCKET_MODEL", "oy-mlops")
 S3_PREFIX_MODEL = "recommendation-model/"
 
 # ============================================================
-# ############ Amazon Bedrock 설정 ############
+# Amazon Bedrock 설정 (파싱 + 임베딩 전용)
 # ============================================================
 BEDROCK_MODEL_ID = os.getenv(
     "BEDROCK_MODEL_ID",
-    "anthropic.claude-3-haiku-20240307-v1:0",  # 사용할 Bedrock 모델 ID
+    "anthropic.claude-3-haiku-20240307-v1:0",
 )
 BEDROCK_EMBEDDING_MODEL_ID = os.getenv(
     "BEDROCK_EMBEDDING_MODEL_ID",
-    "amazon.titan-embed-text-v2:0",  # 임베딩 모델 ID 
+    "amazon.titan-embed-text-v2:0",
 )
 BEDROCK_MAX_TOKENS = int(os.getenv("BEDROCK_MAX_TOKENS", "2048"))
 BEDROCK_TEMPERATURE = float(os.getenv("BEDROCK_TEMPERATURE", "0.3"))
 
 # ============================================================
-# ############ [수정 필요] Amazon OpenSearch 설정 ############
+# Amazon OpenSearch 설정
 # ============================================================
 OPENSEARCH_ENDPOINT = os.getenv(
     "OPENSEARCH_ENDPOINT",
-    "https://search-oy-recommendation-5s663xyrimshknegskgsy5kzry.ap-northeast-2.es.amazonaws.com",  # ############ OpenSearch 도메인 엔드포인트 ############
+    "https://search-oy-recommendation-5s663xyrimshknegskgsy5kzry.ap-northeast-2.es.amazonaws.com",
 )
 OPENSEARCH_INDEX_PRODUCTS = os.getenv("OPENSEARCH_INDEX_PRODUCTS", "products")
 OPENSEARCH_INDEX_REVIEWS = os.getenv("OPENSEARCH_INDEX_REVIEWS", "reviews")
 OPENSEARCH_INDEX_EMBEDDINGS = os.getenv("OPENSEARCH_INDEX_EMBEDDINGS", "product-embeddings")
 OPENSEARCH_USE_IAM_AUTH = True
-OPENSEARCH_USERNAME = "unused"        # 도메인 생성 시 설정한 마스터 사용자명
-OPENSEARCH_PASSWORD = "unused"   # 마스터 비밀번호 
+OPENSEARCH_USERNAME = ""
+OPENSEARCH_PASSWORD = ""
 
 # ============================================================
-# ############ AWS Glue 설정 ############
+# AWS Glue 설정
 # ============================================================
 GLUE_JOB_NAME_PREPROCESS = os.getenv("GLUE_JOB_NAME_PREPROCESS", "oy-recommendation-preprocess")
 GLUE_JOB_NAME_INDEXING = os.getenv("GLUE_JOB_NAME_INDEXING", "oy-recommendation-indexing")
@@ -65,9 +65,9 @@ GLUE_DATABASE_NAME = os.getenv("GLUE_DATABASE_NAME", "oliveyoung_ml")
 GLUE_CRAWLER_NAME = os.getenv("GLUE_CRAWLER_NAME", "oy-recommendation-crawler")
 GLUE_IAM_ROLE = os.getenv(
     "GLUE_IAM_ROLE",
-    f"arn:aws:iam::{AWS_ACCOUNT_ID}:role/Glue-ExecutionRole-OliveYoung",  # ############ Glue Role ARN ############
+    f"arn:aws:iam::{AWS_ACCOUNT_ID}:role/Glue-ExecutionRole-OliveYoung",
 )
-GLUE_WORKER_TYPE = os.getenv("GLUE_WORKER_TYPE", "G.1X")  # G.1X, G.2X, G.4X, G.8X
+GLUE_WORKER_TYPE = os.getenv("GLUE_WORKER_TYPE", "G.1X")
 GLUE_NUMBER_OF_WORKERS = int(os.getenv("GLUE_NUMBER_OF_WORKERS", "10"))
 GLUE_SPARK_UI_S3 = f"s3://{S3_BUCKET_TRAINING}/glue-spark-ui/"
 GLUE_TEMP_DIR = f"s3://{S3_BUCKET_TRAINING}/glue-temp/"
@@ -79,6 +79,15 @@ GLUE_SCRIPT_LOCATION = f"s3://{S3_BUCKET_TRAINING}/glue-scripts/"
 PIPELINE_NAME = "oliveyoung-recommendation-pipeline"
 MODEL_PACKAGE_GROUP_NAME = "oliveyoung-recommendation-models"
 MODEL_APPROVAL_STATUS = "PendingManualApproval"
+
+# ============================================================
+# ML 모델 설정 (★ 추가)
+# ============================================================
+# 로컬 모델 디렉토리 (model.joblib + label_encoders.joblib)
+MODEL_DIR = os.getenv("MODEL_DIR", "models")
+
+# SageMaker Endpoint 이름 (배포 후 설정, 없으면 로컬 모델 사용)
+SAGEMAKER_ENDPOINT_NAME = os.getenv("SAGEMAKER_ENDPOINT_NAME", "")
 
 # ============================================================
 # 학습 설정
@@ -98,7 +107,7 @@ MIN_ACCURACY = 0.60
 # ============================================================
 # 데이터 동기화 설정
 # ============================================================
-SYNC_SCHEDULE_CRON = "cron(0 3 ? * MON *)"  # 매주 월요일 새벽 3시
+SYNC_SCHEDULE_CRON = "cron(0 3 ? * MON *)"
 
 # ============================================================
 # A/B 테스트 설정
@@ -113,10 +122,9 @@ AB_TEST_CONFIG = {
     "challenger_variant_name": "Challenger",
 }
 
-
 # ============================================================
 # 추천 설정
 # ============================================================
 RECOMMENDATION_TOP_K = 3
-OPENSEARCH_CANDIDATE_SIZE = 50  # OpenSearch에서 후보군으로 가져올 상품 수
-BEDROCK_RERANK_BATCH_SIZE = 10  # Bedrock reranking 시 한 번에 보낼 상품 수
+OPENSEARCH_CANDIDATE_SIZE = 50
+BEDROCK_RERANK_BATCH_SIZE = 10  # 하위호환용 (더 이상 사용하지 않음)
