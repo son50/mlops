@@ -2,6 +2,7 @@
 import boto3
 import sys
 from pathlib import Path
+from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import SAGEMAKER_ROLE_ARN, INFERENCE_INSTANCE_TYPE, AWS_REGION
