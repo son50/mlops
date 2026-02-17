@@ -110,7 +110,7 @@ class GlueJobManager:
                 "--enable-continuous-cloudwatch-log": "true",
                 "--enable-auto-scaling": "true",  # 워커 오토스케일링
                 # 추가 Python 라이브러리
-                "--additional-python-modules": "opensearch-py==2.4.2,requests-aws4auth==1.2.3",
+                "--additional-python-modules": "opensearch-py==2.4.2,requests-aws4auth==1.2.3,urllib3<2",
                 # Job 파라미터
                 "--S3_INPUT_PATH": f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_RAW}",
                 "--S3_OUTPUT_PATH": f"s3://{S3_BUCKET_TRAINING}/{S3_PREFIX_PROCESSED}",
