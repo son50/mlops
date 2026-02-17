@@ -131,9 +131,23 @@ def train_sagemaker(args):
     - /opt/ml/output/ : 실패 시 로그
     """
     # 데이터 로드
-    train_path = os.path.join(args.train_dir, "train.csv")
-    train_df = pd.read_csv(train_path)
-    logger.info(f"학습 데이터 로드: {train_df.shape}")
+    import glob
+    train_dir = args.train_dir
+    
+    # train.csv 파일이 있으면 직접 로드
+    train_path = os.path.join(train_dir, "train.csv")
+    if os.path.exists(train_path):
+        train_df = pd.read_csv(train_path)
+        logger.info(f"학습 데이터 로드 (단일 파일): {train_df.shape}")
+    else:
+        # 디렉토리 내 모든 CSV 파일 읽기 (Spark 출력 대응)
+        csv_files = glob.glob(os.path.join(train_dir, "*.csv"))
+        if not csv_files:
+            raise FileNotFoundError(f"학습 데이터를 찾을 수 없습니다: {train_dir}")
+        
+        logger.info(f"CSV 파일 {len(csv_files)}개 발견: {csv_files}")
+        train_df = pd.concat([pd.read_csv(f) for f in csv_files], ignore_index=True)
+        logger.info(f"학습 데이터 로드 (병합): {train_df.shape}")
 
     # 피처/타겟 분리
     feature_columns = [c for c in train_df.columns if c != "label"]

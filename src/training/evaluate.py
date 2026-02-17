@@ -110,11 +110,20 @@ def run_evaluation(args):
     SageMaker Processing Step 메인 함수
     """
     # 테스트 데이터 로드
-    test_path = os.path.join(args.test_dir, "test.csv")
-    if not os.path.exists(test_path):
-        raise FileNotFoundError(f"테스트 데이터셋을 찾을 수 없습니다: {test_path}")
+    import glob
+    test_dir = args.test_dir
 
-    test_df = pd.read_csv(test_path)
+    test_path = os.path.join(test_dir, "test.csv")
+    if os.path.exists(test_path):
+        test_df = pd.read_csv(test_path)
+    else:
+        csv_files = glob.glob(os.path.join(test_dir, "*.csv"))
+        if not csv_files:
+            raise FileNotFoundError(f"테스트 데이터셋을 찾을 수 없습니다: {test_dir}")
+        
+        logger.info(f"테스트 CSV 파일 {len(csv_files)}개 발견")
+        test_df = pd.concat([pd.read_csv(f) for f in csv_files], ignore_index=True)
+    
     logger.info(f"테스트 데이터 로드: {test_df.shape}")
 
     feature_columns = [c for c in test_df.columns if c != "label"]
