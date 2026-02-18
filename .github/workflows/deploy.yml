@@ -1,0 +1,38 @@
+name: Build and Push to ECR
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 코드 체크아웃
+      uses: actions/checkout@v3
+
+    - name: AWS 크리덴셜 설정
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ap-northeast-2
+
+    - name: ECR 로그인
+      uses: aws-actions/amazon-ecr-login@v1
+
+    - name: ECR 레포지토리 생성
+      run: |
+        aws ecr create-repository \
+          --repository-name oliveyoung-recommendation \
+          --region ap-northeast-2 || true
+
+    - name: 도커 빌드 & ECR 푸시
+      run: |
+        docker build -t oliveyoung-recommendation .
+        docker tag oliveyoung-recommendation:latest \
+          843499162538.dkr.ecr.ap-northeast-2.amazonaws.com/oliveyoung-recommendation:latest
+        docker push \
+          843499162538.dkr.ecr.ap-northeast-2.amazonaws.com/oliveyoung-recommendation:latest
