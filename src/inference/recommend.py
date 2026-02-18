@@ -652,8 +652,12 @@ class RecommendationEngine:
     ) -> List[Dict]:
         candidate_map = {c["product_id"]: c for c in candidates}
         results = []
+        seen_ids = set()
         for rec in ranked:
             pid = rec.get("product_id", "")
+            if pid in seen_ids:
+                continue
+            seen_ids.add(pid)
             product = candidate_map.get(pid, {})
             review = review_stats.get(pid, {})
             tone_score = get_tone_match_score(
