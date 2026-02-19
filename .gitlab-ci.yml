@@ -1,0 +1,32 @@
+stages:
+  - build
+  - deploy
+
+build-and-push:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - apk add --no-cache python3 py3-pip curl
+    - pip3 install awscli --break-system-packages
+    - aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin 843499162538.dkr.ecr.ap-northeast-2.amazonaws.com
+  script:
+    - docker build -t oliveyoung-recommendation .
+    - docker tag oliveyoung-recommendation:latest 843499162538.dkr.ecr.ap-northeast-2.amazonaws.com/oliveyoung-recommendation:latest
+    - docker push 843499162538.dkr.ecr.ap-northeast-2.amazonaws.com/oliveyoung-recommendation:latest
+  only:
+    - main
+
+deploy-to-eks:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  before_script:
+    - apk add --no-cache python3 py3-pip curl
+    - pip3 install awscli --break-system-packages
+    - aws eks update-kubeconfig --region ap-northeast-2 --name prd-oy-eks-cluster-01
+  script:
+    - kubectl rollout restart deployment/spring-critical-ai-api -n default
+    - kubectl rollout status deployment/spring-critical-ai-api -n default
+  only:
+    - main
