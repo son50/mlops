@@ -36,3 +36,21 @@ jobs:
           843499162538.dkr.ecr.ap-northeast-2.amazonaws.com/oliveyoung-recommendation:latest
         docker push \
           843499162538.dkr.ecr.ap-northeast-2.amazonaws.com/oliveyoung-recommendation:latest
+
+    - name: kubectl 설치
+      run: |
+        curl -LO "https://dl.k8s.io/release/stable.txt"
+        curl -LO "https://dl.k8s.io/release/$(cat stable.txt)/bin/linux/amd64/kubectl"
+        chmod +x kubectl
+        sudo mv kubectl /usr/local/bin/
+
+    - name: kubeconfig 설정
+      run: |
+        aws eks update-kubeconfig \
+          --region ap-northeast-2 \
+          --name prd-oy-eks-cluster-01
+
+    - name: EKS 자동 재배포
+      run: |
+        kubectl rollout restart deployment/spring-critical-ai-api -n default
+        kubectl rollout status deployment/spring-critical-ai-api -n default
