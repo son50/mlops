@@ -4,12 +4,13 @@ stages:
 
 build-and-push:
   stage: build
-  image: docker:24
-  services:
-    - docker:24-dind
+  image: 
+    name: amazon/aws-cli
+    entrypoint: [""]
   before_script:
-    - apk add --no-cache python3 py3-pip curl
-    - pip3 install awscli --break-system-packages
+    - amazon-linux-extras install docker -y
+    - yum install -y docker
+    - service docker start
     - aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin 843499162538.dkr.ecr.ap-northeast-2.amazonaws.com
   script:
     - docker build -t oliveyoung-recommendation .
@@ -20,10 +21,12 @@ build-and-push:
 
 deploy-to-eks:
   stage: deploy
-  image: bitnami/kubectl:latest
+  image: amazon/aws-cli
   before_script:
-    - apk add --no-cache python3 py3-pip curl
-    - pip3 install awscli --break-system-packages
+    - curl -LO "https://dl.k8s.io/release/stable.txt"
+    - curl -LO "https://dl.k8s.io/release/$(cat stable.txt)/bin/linux/amd64/kubectl"
+    - chmod +x kubectl
+    - mv kubectl /usr/local/bin/
     - aws eks update-kubeconfig --region ap-northeast-2 --name prd-oy-eks-cluster-01
   script:
     - kubectl rollout restart deployment/spring-critical-ai-api -n default
